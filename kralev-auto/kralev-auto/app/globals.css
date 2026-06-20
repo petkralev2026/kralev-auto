@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-charcoal-800;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-charcoal-950 text-ivory font-sans antialiased;
+  }
+
+  ::selection {
+    @apply bg-gold/30 text-ivory;
+  }
+
+  /* Visible, on-brand keyboard focus — never remove outline without a replacement. */
+  :focus-visible {
+    outline: 2px solid #c9a463;
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+}
+
+@layer utilities {
+  .container-page {
+    @apply mx-auto w-full max-w-8xl px-6 md:px-10 lg:px-16;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-widest2 text-gold;
+  }
+
+  /* The signature "horizon line" divider used between major sections. */
+  .horizon-divider {
+    @apply relative h-px w-full bg-charcoal-800;
+  }
+  .horizon-divider::before {
+    content: "";
+    @apply absolute inset-0 origin-left bg-horizon-line;
+    transform: scaleX(0);
+  }
+  .horizon-divider.in-view::before {
+    @apply animate-draw-line;
+  }
+
+  .reveal {
+    opacity: 0;
+  }
+  .reveal.in-view {
+    @apply animate-fade-up;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
