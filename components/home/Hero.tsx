@@ -20,7 +20,7 @@ export function Hero() {
 
       <div className="container-page relative z-10 w-full pb-20 pt-40 md:pb-28">
         <Reveal>
-          <p className="eyebrow mb-6">Дигитален шоурум · {siteConfig.contact.addressLine.split(",")[1]?.trim() ?? "България"}</p>
+          <p className="eyebrow mb-6">Шоурум · {siteConfig.contact.addressLine.split(",")[1]?.trim() ?? "България"}</p>
         </Reveal>
         <Reveal delay={80}>
           <h1 className="max-w-3xl text-balance font-display text-4xl font-semibold leading-[1.08] text-ivory sm:text-5xl lg:text-6xl">

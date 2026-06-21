@@ -15,7 +15,7 @@ export function GallerySection() {
       <div className="container-page">
         <SectionHeading
           eyebrow="Галерия"
-          title="Избрани пристигания и завършени сделки"
+          title="Избрани моменти и завършени сделки"
           description="Кадри от нашето студио и от моментите на предаване на ключовете — атмосферата на Кралев Ауто, видяна отблизо."
         />
 

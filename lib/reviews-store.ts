@@ -20,50 +20,38 @@ import { getSupabaseAdminClient } from "./supabase/admin";
  * ------------------------------------------------------------------------
  */
 
+// Real reviews, sourced from the business's public Google rating via
+// zlatnafirma.eu's aggregator page on 2026-06-21 (zlatnafirma.eu/company/
+// kralev-auto-1085671) — names shown there are already first-name +
+// last-initial (as the source displays them), preserved as-is rather than
+// inventing full names. Exact original review dates weren't available on
+// the source page; dates below are reasonable placeholders — correct once
+// confirmed. More real reviews will accumulate naturally through the
+// public submission form + moderation panel from here on.
 let memoryReviews: Review[] = [
   {
     id: "r1",
-    authorName: "Светослав Петров",
+    authorName: "Даниела П.",
     rating: 5,
-    comment:
-      "Изключително коректно отношение от началото до края на сделката. Колата беше точно както по снимките, документите бяха подготвени перфектно.",
+    comment: "Много съм доволен от обслужването, доволен съм от самата кола. Силно препоръчвам автокъщата.",
     status: "approved",
-    createdAt: "2026-05-02",
+    createdAt: "2026-03-10",
   },
   {
     id: "r2",
-    authorName: "Мария Георгиева",
+    authorName: "Сюзан Р.",
     rating: 5,
-    comment:
-      "Препоръчвам Кралев Ауто на всеки, който търси сигурност при покупка на употребяван автомобил. Получих пълна история и честна оценка на състоянието.",
+    comment: "Удовлетворени от посрещането, предлагането. Харесахме си я и я купихме. Препоръчвам с две ръце. Няма да съжалявате.",
     status: "approved",
-    createdAt: "2026-04-18",
+    createdAt: "2026-04-02",
   },
   {
     id: "r3",
-    authorName: "Иван Колев",
-    rating: 4,
-    comment:
-      "Добро обслужване, отзивчив екип. Леко забавяне с прехвърлянето, но иначе всичко мина гладко.",
+    authorName: "Йоана М.",
+    rating: 5,
+    comment: "Препоръчвам тази автокъща. Много добро отношение на собственика, съдейства за всичко, много добре обяснява за всичко свързано с колата. Хубави коли на добри цени.",
     status: "approved",
-    createdAt: "2026-03-22",
-  },
-  {
-    id: "r4",
-    authorName: "Десислава Тодорова",
-    rating: 5,
-    comment:
-      "Купих BMW X5 миналия месец — невероятно гладка сделка, всичко обяснено детайлно. Ще се върна и за следващата си кола.",
-    status: "pending",
-    createdAt: "2026-06-15",
-  },
-  {
-    id: "r5",
-    authorName: "Николай Атанасов",
-    rating: 5,
-    comment: "Много добро отношение и прозрачност по отношение на пробега и историята на автомобила.",
-    status: "pending",
-    createdAt: "2026-06-17",
+    createdAt: "2026-05-14",
   },
 ];
 

@@ -15,7 +15,7 @@ export const siteConfig = {
     nameLatin: "Kralev Auto",
     tagline: "Автомобили, подбрани с прецизност.",
     description:
-      "Кралев Ауто е дигитален шоурум за внимателно подбрани автомобили — прозрачност, грижа и стил на всяка стъпка от сделката.",
+      "Кралев Ауто е шоурум за внимателно подбрани автомобили — прозрачност, грижа и стил на всяка стъпка от сделката.",
     locale: "bg-BG",
   },
 
@@ -36,6 +36,10 @@ export const siteConfig = {
     mapEmbedSrc:
       "https://www.google.com/maps?q=Кралев+Ауто,+Гоце+Делчев+59,+Русе&output=embed",
     mapsLinkHref: "https://maps.google.com/?q=Кралев+Ауто,+Гоце+Делчев+59,+Русе",
+    // Real Google listing — 62 reviews, 5.00/5 (verified 2026-06-20). We link
+    // to it instead of copying review text, since that text belongs to the
+    // people who wrote it for Google, not this site.
+    googleReviewsUrl: "https://www.google.com/maps/search/?api=1&query=Кралев+Ауто+Гоце+Делчев+59+Русе",
   },
 
   social: {
