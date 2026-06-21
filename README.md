@@ -50,36 +50,74 @@ The visual direction is documented as code in `tailwind.config.ts`:
 
 ```
 app/
-  page.tsx                 Homepage (Hero, inventory teaser, gallery, social,
-                            testimonials + form, contact + map)
+  page.tsx                  Homepage (Hero, inventory teaser, gallery, social,
+                             video gallery, testimonials + form, contact + map)
   inventory/page.tsx        Full inventory with filters
-  inventory/[id]/page.tsx   Single vehicle detail (statically generated)
+  inventory/[id]/page.tsx   Single vehicle detail
   admin/login/page.tsx      Admin password gate
   admin/reviews/page.tsx    Review moderation dashboard
-  actions/                  Server Actions (reviews, contact form, admin auth)
+  admin/vehicles/           Vehicle inventory management (list/new/edit)
+  admin/videos/             Instagram/TikTok video embed management
+  actions/                  Server Actions (reviews, vehicles, videos,
+                             contact form, admin auth)
   robots.ts, sitemap.ts     SEO
 
 components/
-  home/        Homepage sections
+  home/        Homepage sections (incl. VideoGallery)
   inventory/   VehicleCard, FilterPanel, InventoryExplorer
   reviews/     ReviewForm (public), TestimonialCard
-  admin/       ReviewModerationPanel, ReviewRow
+  admin/       AdminShell (shared header/nav), moderation + CRUD rows/forms
   layout/      Navbar, Footer, WhatsAppButton
   ui/          Button, Badge, SectionHeading, Reveal, HorizonDivider, ...
 
 lib/
-  site-config.ts      *** Single source of truth for all editable business
-                       data: phone, WhatsApp, address, hours, social handles,
-                       stats. Edit this file, not the components. ***
-  types.ts             Vehicle / Review / VehicleFilters types
-  mock-data.ts         Placeholder inventory + gallery images
-  filter-vehicles.ts   Inventory filter/sort logic
-  reviews-store.ts     Server-only data access for reviews (see below)
-  supabase/            Browser + server Supabase client factories
+  site-config.ts        *** Single source of truth for all editable business
+                         data: phone, WhatsApp, address, hours, social
+                         handles, stats. Edit this file, not the components. ***
+  types.ts               Vehicle / Review / VideoEmbed / VehicleFilters types
+  mock-data.ts            Seed data for the in-memory fallback (see below)
+  filter-vehicles.ts      Inventory filter/sort logic
+  reviews-store.ts        Server-only data access for reviews
+  vehicles-store.ts       Server-only data access for inventory
+  videos-store.ts         Server-only data access for video embeds
+  supabase/server.ts      Anon-key client — public reads, RLS-constrained
+  supabase/admin.ts       Service-role client — admin writes only, bypasses
+                           RLS, never reachable from the browser
   constants.ts, utils.ts, hooks/
 ```
 
-### The review moderation pipeline (the most important feature)
+### Admin panel
+
+Three sections under `/admin`, all behind the same cookie gate
+(`ADMIN_ACCESS_CODE`):
+
+- **`/admin/reviews`** — approve/reject/restore testimonials (see the
+  moderation pipeline below).
+- **`/admin/vehicles`** — add, edit, change status (available/reserved/sold),
+  and delete inventory. Photos are pasted as image URLs (one per line) rather
+  than uploaded as files — host them anywhere (Supabase Storage, any CDN,
+  even a free image host) and paste the links. A proper drag-and-drop upload
+  widget is a natural next step if that becomes annoying.
+- **`/admin/videos`** — paste a public Instagram or TikTok post URL and it
+  shows up in the homepage video gallery, rendered via each platform's
+  official embed widget (no API keys, no video hosting costs — this is
+  intentionally the "embed the post" approach, not a video file uploader,
+  since self-hosting video is expensive overkill for a small business site).
+
+### Why writes use a service-role client, not the public one
+
+`/admin` is protected by a simple cookie (see `middleware.ts` and
+`app/actions/admin.ts`), not a real Supabase Auth session. That means admin
+server actions don't carry Supabase's "authenticated" role, so a Row Level
+Security policy scoped `to authenticated` would silently block them. Instead,
+every admin write (`lib/supabase/admin.ts`) uses the **service-role key**,
+which bypasses RLS entirely — safe here specifically because that client is
+only ever called from code already sitting behind the cookie gate, and the
+key never reaches the browser. Public-facing reads/inserts (browsing
+inventory, reading approved reviews, submitting a new review) still go
+through the anon key and are constrained by RLS as normal.
+
+### The review moderation pipeline
 
 This is enforced at the data layer, not just in the UI, so it can't
 accidentally be bypassed:
@@ -87,57 +125,60 @@ accidentally be bypassed:
 1. The public form (`components/reviews/ReviewForm.tsx`) posts to
    `submitReviewAction` (`app/actions/reviews.ts`), which calls
    `createReview()` in `lib/reviews-store.ts`.
-2. `createReview()` **never sends a `status` field** to the database. The
-   `reviews` table default (`'pending'`) is what decides the status — the
-   client has no way to set it, even by tampering with the form.
+2. `createReview()` **never sends a `status` field**. The `reviews` table
+   default (`'pending'`) is what decides the status — the client has no way
+   to set it, even by tampering with the form.
 3. The public homepage only ever calls `getApprovedReviews()`, which is
    hard-filtered to `status = 'approved'`.
 4. `/admin/reviews` calls `getReviewsByStatus()` for all three states and
-   lets you approve/reject via `moderateReviewAction`, which is the only
-   function that can change `status` — and in the Supabase version, that
-   call only succeeds for an authenticated session per the RLS policy in
-   `supabase/schema.sql`.
+   lets you approve/reject via `moderateReviewAction`, the only function that
+   can change `status` — and it runs through the service-role client above.
 
 I verified this flow end to end (submit → confirmed pending → confirmed
 invisible on the public site → approved → confirmed now visible) before
 handing this off.
 
-### Two data layers, one switch
+### Three data layers, one switch each
 
-`lib/reviews-store.ts` and the Supabase clients check for
+`reviews-store.ts`, `vehicles-store.ts`, and `videos-store.ts` all check for
 `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`:
 
-- **Not set (default):** reviews live in an in-memory array, seeded with a
-  few realistic examples so the site and the admin dashboard are fully
-  functional immediately, with zero setup. This resets on server restart —
-  it's for development/demos only.
-- **Set:** everything transparently goes through Supabase + Postgres instead,
-  respecting the Row Level Security policies below. No component code needs
-  to change.
-
-Vehicles currently only come from `lib/mock-data.ts`. A `vehicles` table and
-matching RLS policies are already defined in `supabase/schema.sql` for when
-your brother has real stock and photography ready — wiring it up is the same
-pattern as the reviews store.
+- **Not set (default):** everything lives in an in-memory store (vehicles
+  seeded from `lib/mock-data.ts`, a few sample reviews, no videos), so the
+  whole site — including all three admin panels — is fully usable for local
+  dev/demos with zero setup. **This resets whenever the server restarts**,
+  which on a serverless host like Netlify means *on every request* — fine
+  for local `npm run dev`, not for production. See the Supabase section
+  below before relying on the live site for real admin edits.
+- **Set:** everything transparently goes through Supabase + Postgres
+  instead, respecting the Row Level Security policies in
+  `supabase/schema.sql`. No component code needs to change.
 
 ### Going to production with Supabase
 
 1. Create a project at [supabase.com](https://supabase.com).
 2. Open the SQL editor and run `supabase/schema.sql`.
-3. Copy `.env.example` to `.env.local` and fill in your project's URL and
-   anon key (Project Settings → API).
-4. For the admin dashboard, replace the simple cookie gate
-   (`app/actions/admin.ts`, `middleware.ts`) with real Supabase Auth —
-   create an admin user in the Supabase dashboard and swap the `adminLogin`
-   action for `supabase.auth.signInWithPassword`. The moderation UI itself
-   doesn't need to change; it's already reading through `reviews-store.ts`.
+3. Copy `.env.example` to `.env.local` and fill in:
+   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project
+     Settings → API)
+   - `SUPABASE_SERVICE_ROLE_KEY` (same page — keep this one secret, never
+     commit it or put it in a `NEXT_PUBLIC_*` variable)
+4. Set the same three variables (plus `ADMIN_ACCESS_CODE`) in your hosting
+   provider's environment variable settings, not just locally.
+5. (Optional, multi-staff) Replace the simple cookie gate
+   (`app/actions/admin.ts`, `middleware.ts`) with real Supabase Auth — create
+   an admin user in the Supabase dashboard, swap `adminLogin` for
+   `supabase.auth.signInWithPassword`, and switch the admin writes from the
+   service-role client back to the regular client with `to authenticated`
+   RLS policies. The admin UI itself doesn't need to change.
 
 ### Images
 
-`Vehicle.images` currently points at Unsplash placeholders so the showroom
-looks fully populated. Replace these with real photography — either host
-files in Supabase Storage and add that domain to `remotePatterns` in
-`next.config.mjs`, or any other CDN.
+Vehicle and video URLs are admin-pasted, so `next.config.mjs` allows any
+`https` host by default (safe because only the cookie-gated admin panel can
+set these). Host real photography wherever's convenient — Supabase Storage,
+any CDN, or even a free image host — and paste the links into
+`/admin/vehicles`.
 
 ### Brand assets
 
@@ -148,22 +189,29 @@ wordmark in `components/layout/Navbar.tsx` and `Footer.tsx` for an
 
 ## Deployment
 
-This is a standard Next.js app — it deploys cleanly to Vercel or Netlify.
-Remember to set the same environment variables (`NEXT_PUBLIC_SUPABASE_URL`,
-`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `ADMIN_ACCESS_CODE`) in your hosting
-provider's dashboard.
+This is a standard Next.js app — it deploys cleanly to Vercel or Netlify
+(requires `netlify.toml` with the `@netlify/plugin-nextjs` plugin, already
+included, so Server Actions and Middleware run as real functions rather than
+a static-only drop deploy). Remember to set the environment variables above
+in your hosting provider's dashboard, not just locally.
 
 ## Verified before handoff
 
-- `npm run build` — compiles cleanly, all 18 routes generate (static +
-  dynamic), no type or lint errors.
-- Admin login → cookie issued → `/admin/reviews` accessible; without the
-  cookie, `/admin/*` redirects to `/admin/login` (tested via `middleware.ts`).
+- `npm run build` — compiles cleanly, all 13 routes generate, no type or
+  lint errors.
+- Admin login → cookie issued → `/admin/*` accessible; without the cookie,
+  `/admin/*` redirects to `/admin/login` (tested via `middleware.ts`).
 - Review pipeline tested end-to-end at the data layer: a newly submitted
   review is `pending` and absent from `getApprovedReviews()`; after
   `updateReviewStatus(id, 'approved')` it appears.
+- Vehicle CRUD tested end-to-end at the data layer: create → appears in
+  `getVehicles()` with correct fields → status update reflected on refetch →
+  delete removes it cleanly.
+- Video embed CRUD tested the same way: create → appears in `getVideos()` →
+  delete removes it.
 
 What I did *not* set up for you, on purpose, since they need real
 credentials/content only you have: an actual Supabase project, real vehicle
-photography, the official logo file, and real phone/social handles in
-`lib/site-config.ts` (currently realistic-looking placeholders).
+photography, the official logo file, and confirmation of the phone/social
+handles in `lib/site-config.ts` (currently pulled from public listings —
+please double-check before relying on them).
